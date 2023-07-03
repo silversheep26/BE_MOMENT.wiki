@@ -6,8 +6,7 @@
 - 연관 관계 설정으로 인한 쿼리 요청 반복이 일어남
 
  `해결방법1`
-
-!https://user-images.githubusercontent.com/122955367/250608347-8bb17368-2954-4a64-812b-33438cc46475.png
+![Untitled](https://github.com/silversheep26/BE_MOMENT/assets/122955367/d491c241-e979-4c53-863d-e95d7c01f45e)
 
 - 한 엔티티에서 두 개의 갈래로 뻗어 나오는 연관 관계 엔티티가 존재한다는 것을 확인
 - 먼저 태그 관련 테이블을 join fetch 문을 통해 쿼리 요청 개수를 줄임
@@ -18,7 +17,7 @@
 - 사진 엔티티와 love 엔티티의 연관관계를 활용하고자 join을 통해 사진 id와 좋아요 유무 boolean 값을 List<Object[]> 형태로 쿼리문 응답 값을 받아와서 map 형태로 저장
 - dto에 map에 저장된 데이터를 통해 원하는 값을 얻음
 - 눈에 띄는 개수 변화는 확인 못하였지만, 7개 정도의 쿼리 요청이 줄어든 것을 확인
-1. TimeStamped 적용 후 날짜와 시간 응답에 대한 트러블 발생
+2. TimeStamped 적용 후 날짜와 시간 응답에 대한 트러블 발생
 
 `문제점1`
 
@@ -37,7 +36,7 @@
 `해결방법2`
 
 - 응답 dto에 createAt 시간을 +9시간을 해줌으로써 한국 시간으로 응답하도록 함
-1. AWS 로드밸런서 사용으로 인한 TimeOut 에러
+3. AWS 로드밸런서 사용으로 인한 TimeOut 에러
 
 `문제점`
 
@@ -46,13 +45,14 @@
 `원인`
 
 - Https 연결을 위해 AWS의 로드밸런서를 사용하였는데 , 해당 로드밸런서의 기본 Idle TimeOut 설정이 60초로 잡혀있었다.`해결방법`
-- Nginx의 proxy timeout 설정을 해주었으나 여전히 TimeOut 오류가 발생하였다. 그래서 4000초로 늘려주어 60초마다 재연결을 시도하지 않게 하였다.
+- Nginx의 proxy timeout 설정을 해주었으나 여전히 TimeOut 오류가 발생하였다. 그래서 4000초로 늘려주어 60초마다 재연결을 시도하지 않게 하였다.  
 
-!https://user-images.githubusercontent.com/122955367/250608614-6ee091de-dd06-4034-8287-80f775430a5d.png
+![스크린샷_2023-06-25_오전_1 13 46](https://github.com/silversheep26/BE_MOMENT/assets/122955367/32603cf7-fd84-4d89-8c34-6cf0aa4289d7)
 
-!https://user-images.githubusercontent.com/122955367/250608626-9f1e8fca-552f-44a7-a1f9-db5e87ee2c69.png
+![스크린샷_2023-06-25_오전_1 14 50](https://github.com/silversheep26/BE_MOMENT/assets/122955367/d7c12396-d13d-4189-ba26-e7b09c5c2ca4)
 
-1. 회원 탈퇴 시 연관관계에 의하여 게시글 및 포트폴리오 삭제 불가
+
+4. 회원 탈퇴 시 연관관계에 의하여 게시글 및 포트폴리오 삭제 불가
 
 `문제점`
 
@@ -67,7 +67,7 @@
 
 - users와 OneToMany로 연관관계가 설정되어 있는 Board 엔티티와 Photo 엔티티 간에 fetch.Lazy를 fetch.EAGER로 변경하여 지연 로딩에서 즉시 로딩으로 처리하였다.
 - 다시 즉시 로딩에서 지연 로딩으로 수정 후, 회원 데이터 삭제 시 연관되어 있는 엔티티 삭제를 진행 후 회원 데이터 삭제를 진행하도록 로직을 수정하였다.
-1. Query DSL ENUM 타입 적용 불가
+5. Query DSL ENUM 타입 적용 불가
 
 `문제점`
 
