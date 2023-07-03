@@ -4,7 +4,7 @@
  
 - 전체 피드 조회 시 태그 관련 데이터와 좋아요 관련 데이터를 조회해야 하는 로직으로 인해 한 번 요청에 50번 이상의 쿼리가 발생
 - 연관 관계 설정으로 인한 쿼리 요청 반복이 일어남
--  ![Untitled](https://github.com/silversheep26/BE_MOMENT/assets/122955367/8bb17368-2954-4a64-812b-33438cc46475)
+![Untitled](https://github.com/silversheep26/BE_MOMENT/assets/122955367/8bb17368-2954-4a64-812b-33438cc46475)
 
 
 `해결방법` 
@@ -38,36 +38,35 @@
 
 - 응답 dto에 createAt 시간을 +9시간을 해줌으로써 한국 시간으로 응답하도록 함
 
-3. AWS 로드밸런서 사용으로 인한 TimeOut 에러
+3. AWS 로드밸런서 사용으로 인한 TimeOut 에러  
 `문제점` 
-- 알림기능을 위한 SSE(server-sent-events) 기능을 사용하였는데, pending이 60초마다 끊어지면서 EventSource가 재연결을 시도하는 오류가 발생.
+- 알림기능을 위한 SSE(server-sent-events) 기능을 사용하였는데, pending이 60초마다 끊어지면서 EventSource가 재연결을 시도하는 오류가 발생.  
 `원인` 
-- Https 연결을 위해 AWS의 로드밸런서를 사용하였는데 , 해당 로드밸런서의 기본 Idle TimeOut 설정이 60초로 잡혀있었다.
+- Https 연결을 위해 AWS의 로드밸런서를 사용하였는데 , 해당 로드밸런서의 기본 Idle TimeOut 설정이 60초로 잡혀있었다.  
 `해결방법` 
 - Nginx의 proxy timeout 설정을 해주었으나 여전히 TimeOut 오류가 발생하였다.  그래서 4000초로 늘려주어 60초마다 재연결을 시도하지 않게 하였다.
-    
-  )
+
 ![스크린샷_2023-06-25_오전_1 13 46](https://github.com/silversheep26/BE_MOMENT/assets/122955367/6ee091de-dd06-4034-8287-80f775430a5d)
 
     
 ![스크린샷_2023-06-25_오전_1 14 50](https://github.com/silversheep26/BE_MOMENT/assets/122955367/9f1e8fca-552f-44a7-a1f9-db5e87ee2c69)
 
     
-4. 회원 탈퇴 시 연관관계에 의하여 게시글 및 포트폴리오 삭제 불가
+4. 회원 탈퇴 시 연관관계에 의하여 게시글 및 포트폴리오 삭제 불가  
 `문제점` 
 - 회원 탈퇴를 위한 db 데이터 삭제를 위해 delete쿼리문을 요청하였지만 db 속 데이터는 그대로 남아있는 현상을 발견하였다.
     : ****org.hibernate.LazyInitializationException: failed to lazily initialize a collection of role: ... entity.Folder.children could not initialize proxy - no Session****
-- 회원 데이터 삭제는 정상적으로 처리가 되었지만, Board와 Photo 데이터 삭제 과정에서 같은 현상이 일어났다.
+- 회원 데이터 삭제는 정상적으로 처리가 되었지만, Board와 Photo 데이터 삭제 과정에서 같은 현상이 일어났다.  
 `원인` 
-- Users 데이터 삭제 시 Board와 Photo 삭제가 동시에 이뤄져야 하지만, LAZY 설정을 하게 된다면 Users 삭제만 진행이 되고 Board와 Photo의 데이터는 아직 찾지 못하는 현상이 일어나서 삭제를 못시키고 있었다. 그렇기에 만약 EAGER로 연관된 데이터를 모두 로딩하게 되면 삭제가 가능한 것이다. 하지만, Board와 Photo 데이터 삭제 시 EAGER로 설정이 되어 있으면 왜 삭제가 안되는지는 연구가 더 필요하다.
+- Users 데이터 삭제 시 Board와 Photo 삭제가 동시에 이뤄져야 하지만, LAZY 설정을 하게 된다면 Users 삭제만 진행이 되고 Board와 Photo의 데이터는 아직 찾지 못하는 현상이 일어나서 삭제를 못시키고 있었다. 그렇기에 만약 EAGER로 연관된 데이터를 모두 로딩하게 되면 삭제가 가능한 것이다. 하지만, Board와 Photo 데이터 삭제 시 EAGER로 설정이 되어 있으면 왜 삭제가 안되는지는 연구가 더 필요하다.  
 `해결방법` 
 - users와 OneToMany로 연관관계가 설정되어 있는 Board 엔티티와 Photo 엔티티 간에 fetch.Lazy를 fetch.EAGER로 변경하여 지연 로딩에서 즉시 로딩으로 처리하였다.
 - 다시 즉시 로딩에서 지연 로딩으로 수정 후, 회원 데이터 삭제 시 연관되어 있는 엔티티 삭제를 진행 후 회원 데이터 삭제를 진행하도록 로직을 수정하였다.  
 
-5. Query DSL ENUM 타입 적용 불가   
+5. Query DSL ENUM 타입 적용 불가     
 `문제점` 
-- 기존에 구성했던 JPQL 쿼리문을 쿼리DSL로 개선하는 과정에서 Enum 타입 요청이 안되는 현상을 발견하였다.
+- 기존에 구성했던 JPQL 쿼리문을 쿼리DSL로 개선하는 과정에서 Enum 타입 요청이 안되는 현상을 발견하였다.  
 `원인` 
-- 쿼리DSL에서 enum 타입 필드를 사용할 때, 해당 필드를 문자열로 변환하여 비교해야 한다. 그런데 db 테이블 상에는 enum 값이 인덱스로 0 또는 1로 저장이 되어 있어서 이를 비교하는 상황에서 찾질 못하는 현상이 일어났다. 이로써 테이블 상에 저장되는 값을 String으로 저장하기 위해 String 타입으로 지정을 해 주었다.
+- 쿼리DSL에서 enum 타입 필드를 사용할 때, 해당 필드를 문자열로 변환하여 비교해야 한다. 그런데 db 테이블 상에는 enum 값이 인덱스로 0 또는 1로 저장이 되어 있어서 이를 비교하는 상황에서 찾질 못하는 현상이 일어났다. 이로써 테이블 상에 저장되는 값을 String으로 저장하기 위해 String 타입으로 지정을 해 주었다.  
 `해결방법` 
 - Enum 타입으로 구성하였던 값들을 모두 String 타입으로 수정하여 사용하도록 수정하였다.
