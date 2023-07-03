@@ -1,70 +1,82 @@
+1. API 보낼 시 많은 쿼리 요청으로 인한 서버 과부하
 
-1. API 보낼 시 많은 쿼리 요청으로 인한 서버 과부하  
-`문제점` 
- 
+`문제점`
+
 - 전체 피드 조회 시 태그 관련 데이터와 좋아요 관련 데이터를 조회해야 하는 로직으로 인해 한 번 요청에 50번 이상의 쿼리가 발생
 - 연관 관계 설정으로 인한 쿼리 요청 반복이 일어남
-![Untitled](https://github.com/silversheep26/BE_MOMENT/assets/122955367/8bb17368-2954-4a64-812b-33438cc46475)
-`해결방법` 
- 
+
+ `해결방법1`
+
+!https://user-images.githubusercontent.com/122955367/250608347-8bb17368-2954-4a64-812b-33438cc46475.png
+
 - 한 엔티티에서 두 개의 갈래로 뻗어 나오는 연관 관계 엔티티가 존재한다는 것을 확인
 - 먼저 태그 관련 테이블을 join fetch 문을 통해 쿼리 요청 개수를 줄임
 - 많은 양의 쿼리 요청을 줄임
- 
-`해결방법` 
- 
+
+`해결방법2`
+
 - 사진 엔티티와 love 엔티티의 연관관계를 활용하고자 join을 통해 사진 id와 좋아요 유무 boolean 값을 List<Object[]> 형태로 쿼리문 응답 값을 받아와서 map 형태로 저장
 - dto에 map에 저장된 데이터를 통해 원하는 값을 얻음
 - 눈에 띄는 개수 변화는 확인 못하였지만, 7개 정도의 쿼리 요청이 줄어든 것을 확인
+1. TimeStamped 적용 후 날짜와 시간 응답에 대한 트러블 발생
 
-2. TimeStamped 적용 후 날짜와 시간 응답에 대한 트러블 발생  
-`문제점1` 
- 
+`문제점1`
+
 - 최초 엔티티 설계시 Localdate 를 사용하였으나, DB 생성 후 LocaldateTime으로 변경
 - 그러나 시간이 00:00:00 으로 나오는 현상 발생
 
-`해결방법1` 
- 
+`해결방법1`
+
 - MySQL 데이터 베이스 생성 시 적용된 컬럼의 타입이 고정되기 때문에 자바 코드 상에서 타입 변경하여도 데이터베이스에 반영이 되지 않음
 - 직접 타입 변경 쿼리 작성
 
-`문제점2` 
- 
+`문제점2`
+
 - 데이터 베이스 및 S3 상에 서울 현재 시간으로 저장 되었으나, 클라이언트에 보낼 시 세계 표준시로 나타남 (한국 시간과 9시간 오차)
 
-`해결방법2` 
+`해결방법2`
 
 - 응답 dto에 createAt 시간을 +9시간을 해줌으로써 한국 시간으로 응답하도록 함
+1. AWS 로드밸런서 사용으로 인한 TimeOut 에러
 
-3. AWS 로드밸런서 사용으로 인한 TimeOut 에러  
-`문제점` 
-- 알림기능을 위한 SSE(server-sent-events) 기능을 사용하였는데, pending이 60초마다 끊어지면서 EventSource가 재연결을 시도하는 오류가 발생.  
-`원인` 
-- Https 연결을 위해 AWS의 로드밸런서를 사용하였는데 , 해당 로드밸런서의 기본 Idle TimeOut 설정이 60초로 잡혀있었다.  
-`해결방법` 
-- Nginx의 proxy timeout 설정을 해주었으나 여전히 TimeOut 오류가 발생하였다.  그래서 4000초로 늘려주어 60초마다 재연결을 시도하지 않게 하였다.
+`문제점`
 
-![스크린샷_2023-06-25_오전_1 13 46](https://github.com/silversheep26/BE_MOMENT/assets/122955367/6ee091de-dd06-4034-8287-80f775430a5d)
+- 알림기능을 위한 SSE(server-sent-events) 기능을 사용하였는데, pending이 60초마다 끊어지면서 EventSource가 재연결을 시도하는 오류가 발생.
 
-    
-![스크린샷_2023-06-25_오전_1 14 50](https://github.com/silversheep26/BE_MOMENT/assets/122955367/9f1e8fca-552f-44a7-a1f9-db5e87ee2c69)
+`원인`
 
-    
-4. 회원 탈퇴 시 연관관계에 의하여 게시글 및 포트폴리오 삭제 불가  
-`문제점` 
-- 회원 탈퇴를 위한 db 데이터 삭제를 위해 delete쿼리문을 요청하였지만 db 속 데이터는 그대로 남아있는 현상을 발견하였다.
-    : ****org.hibernate.LazyInitializationException: failed to lazily initialize a collection of role: ... entity.Folder.children could not initialize proxy - no Session****
-- 회원 데이터 삭제는 정상적으로 처리가 되었지만, Board와 Photo 데이터 삭제 과정에서 같은 현상이 일어났다.  
-`원인` 
-- Users 데이터 삭제 시 Board와 Photo 삭제가 동시에 이뤄져야 하지만, LAZY 설정을 하게 된다면 Users 삭제만 진행이 되고 Board와 Photo의 데이터는 아직 찾지 못하는 현상이 일어나서 삭제를 못시키고 있었다. 그렇기에 만약 EAGER로 연관된 데이터를 모두 로딩하게 되면 삭제가 가능한 것이다. 하지만, Board와 Photo 데이터 삭제 시 EAGER로 설정이 되어 있으면 왜 삭제가 안되는지는 연구가 더 필요하다.  
-`해결방법` 
+- Https 연결을 위해 AWS의 로드밸런서를 사용하였는데 , 해당 로드밸런서의 기본 Idle TimeOut 설정이 60초로 잡혀있었다.`해결방법`
+- Nginx의 proxy timeout 설정을 해주었으나 여전히 TimeOut 오류가 발생하였다. 그래서 4000초로 늘려주어 60초마다 재연결을 시도하지 않게 하였다.
+
+!https://user-images.githubusercontent.com/122955367/250608614-6ee091de-dd06-4034-8287-80f775430a5d.png
+
+!https://user-images.githubusercontent.com/122955367/250608626-9f1e8fca-552f-44a7-a1f9-db5e87ee2c69.png
+
+1. 회원 탈퇴 시 연관관계에 의하여 게시글 및 포트폴리오 삭제 불가
+
+`문제점`
+
+- 회원 탈퇴를 위한 db 데이터 삭제를 위해 delete쿼리문을 요청하였지만 db 속 데이터는 그대로 남아있는 현상을 발견하였다. : **org.hibernate.LazyInitializationException: failed to lazily initialize a collection of role: ... entity.Folder.children could not initialize proxy - no Session**
+- 회원 데이터 삭제는 정상적으로 처리가 되었지만, Board와 Photo 데이터 삭제 과정에서 같은 현상이 일어났다.
+
+`원인`
+
+- Users 데이터 삭제 시 Board와 Photo 삭제가 동시에 이뤄져야 하지만, LAZY 설정을 하게 된다면 Users 삭제만 진행이 되고 Board와 Photo의 데이터는 아직 찾지 못하는 현상이 일어나서 삭제를 못시키고 있었다. 그렇기에 만약 EAGER로 연관된 데이터를 모두 로딩하게 되면 삭제가 가능한 것이다. 하지만, Board와 Photo 데이터 삭제 시 EAGER로 설정이 되어 있으면 왜 삭제가 안되는지는 연구가 더 필요하다.
+
+`해결방법`
+
 - users와 OneToMany로 연관관계가 설정되어 있는 Board 엔티티와 Photo 엔티티 간에 fetch.Lazy를 fetch.EAGER로 변경하여 지연 로딩에서 즉시 로딩으로 처리하였다.
-- 다시 즉시 로딩에서 지연 로딩으로 수정 후, 회원 데이터 삭제 시 연관되어 있는 엔티티 삭제를 진행 후 회원 데이터 삭제를 진행하도록 로직을 수정하였다.  
+- 다시 즉시 로딩에서 지연 로딩으로 수정 후, 회원 데이터 삭제 시 연관되어 있는 엔티티 삭제를 진행 후 회원 데이터 삭제를 진행하도록 로직을 수정하였다.
+1. Query DSL ENUM 타입 적용 불가
 
-5. Query DSL ENUM 타입 적용 불가     
-`문제점` 
-- 기존에 구성했던 JPQL 쿼리문을 쿼리DSL로 개선하는 과정에서 Enum 타입 요청이 안되는 현상을 발견하였다.  
-`원인` 
-- 쿼리DSL에서 enum 타입 필드를 사용할 때, 해당 필드를 문자열로 변환하여 비교해야 한다. 그런데 db 테이블 상에는 enum 값이 인덱스로 0 또는 1로 저장이 되어 있어서 이를 비교하는 상황에서 찾질 못하는 현상이 일어났다. 이로써 테이블 상에 저장되는 값을 String으로 저장하기 위해 String 타입으로 지정을 해 주었다.  
-`해결방법` 
+`문제점`
+
+- 기존에 구성했던 JPQL 쿼리문을 쿼리DSL로 개선하는 과정에서 Enum 타입 요청이 안되는 현상을 발견하였다.
+
+`원인`
+
+- 쿼리DSL에서 enum 타입 필드를 사용할 때, 해당 필드를 문자열로 변환하여 비교해야 한다. 그런데 db 테이블 상에는 enum 값이 인덱스로 0 또는 1로 저장이 되어 있어서 이를 비교하는 상황에서 찾질 못하는 현상이 일어났다. 이로써 테이블 상에 저장되는 값을 String으로 저장하기 위해 String 타입으로 지정을 해 주었다.
+
+`해결방법`
+
 - Enum 타입으로 구성하였던 값들을 모두 String 타입으로 수정하여 사용하도록 수정하였다.
